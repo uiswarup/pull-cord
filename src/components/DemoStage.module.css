@@ -1,0 +1,2 @@
+.stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden; }
+.cursor { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; transform-origin: 0 0; opacity: 0; }

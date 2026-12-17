@@ -1,0 +1,6 @@
+{
+  "name": "Pull Cord",
+  "description": "Pull Cord in Paper: a lamp pull cord that floods four light modes over warm paper tiles, ink type and one ultramarine accent.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

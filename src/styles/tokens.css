@@ -1,0 +1,48 @@
+/* Paper tokens. One block per mode; ids match THEMES in src/content.ts. */
+:root {
+  --pc-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pc-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --pc-card-radius: 38px;
+  --pc-panel-radius: 28px;
+  --pc-pill-radius: 26px;
+  --pc-accent: #2B36FF;
+}
+
+/* Night: ink page, the dark paper tile with its ultramarine glow */
+[data-pc-theme="night"] {
+  --pc-bg: #0B0B0E; --pc-fg: #F4F3F0; --pc-mut: rgba(244,243,240,.55); --pc-perf: rgba(255,255,255,0);
+  --pc-card: radial-gradient(260px 220px at 75% 15%, rgba(43,54,255,.55), transparent 70%), #121215;
+  --pc-line: rgba(255,255,255,.07);
+  --pc-panel: linear-gradient(165deg, #2431D8 0%, #151A6E 48%, #0C0D26 100%);
+  --pc-pfg: #F4F3F0; --pc-pmut: rgba(244,243,240,.62); --pc-pill: rgba(255,255,255,.1); --pc-knob: #F4F3F0; --pc-kfg: #141416;
+  --pc-sh: 0 28px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+  --pc-dot: #F4F3F0;
+}
+/* Dawn: cool pale ground, soft ultramarine tint, ink type */
+[data-pc-theme="dawn"] {
+  --pc-bg: #D6D7E4; --pc-fg: #141416; --pc-mut: #7C7A88; --pc-perf: rgba(20,20,22,0);
+  --pc-card: #F3F3F8; --pc-line: rgba(20,20,22,.06);
+  --pc-panel: linear-gradient(180deg, #E4E6FF 0%, #BFC5FF 100%);
+  --pc-pfg: #141416; --pc-pmut: rgba(20,20,22,.58); --pc-pill: rgba(20,20,22,.06); --pc-knob: #141416; --pc-kfg: #FFFFFF;
+  --pc-sh: inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,40,70,.38), 0 2px 4px rgba(40,40,70,.05);
+  --pc-dot: #141416;
+}
+/* Day: the paper itself, flat warm ground, white-edged tile */
+[data-pc-theme="day"] {
+  --pc-bg: #E7E5E0; --pc-fg: #141416; --pc-mut: #8B887F; --pc-perf: rgba(20,20,22,0);
+  --pc-card: #F8F7F4; --pc-line: rgba(20,20,22,.05);
+  --pc-panel: linear-gradient(180deg, #F0EFEA 0%, #E3E1DB 100%);
+  --pc-pfg: #141416; --pc-pmut: rgba(20,20,22,.56); --pc-pill: rgba(20,20,22,.06); --pc-knob: #141416; --pc-kfg: #FFFFFF;
+  --pc-sh: inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,34,20,.35), 0 2px 4px rgba(40,34,20,.04);
+  --pc-dot: #141416;
+}
+/* Dusk: lifted ink page, the glow sinks to the bottom of the card */
+[data-pc-theme="dusk"] {
+  --pc-bg: #17171D; --pc-fg: #F4F3F0; --pc-mut: rgba(244,243,240,.55); --pc-perf: rgba(255,255,255,0);
+  --pc-card: radial-gradient(300px 190px at 22% 0%, rgba(43,54,255,.42), transparent 70%), #1D1D24;
+  --pc-line: rgba(255,255,255,.07);
+  --pc-panel: linear-gradient(20deg, #2B36FF 0%, #1A2096 45%, #0F1245 100%);
+  --pc-pfg: #F4F3F0; --pc-pmut: rgba(244,243,240,.66); --pc-pill: rgba(8,10,40,.45); --pc-knob: #F4F3F0; --pc-kfg: #141416;
+  --pc-sh: 0 28px 60px -30px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.07);
+  --pc-dot: #F4F3F0;
+}

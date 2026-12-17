@@ -1,0 +1,1346 @@
+# Pull Cord (Paper) — build prompt
+<!--⁠​‌‌‌​‌‌‌‌‌‌‌‌​​​‌​‌‌​‌​‌​‌​​​​‌​​​‌‌​‌‌‌​‌‌​​​​‌⁠ uberdesigner prompt format v1 · pull-cord · v1.0.0 · style paper -->
+
+Build the project below exactly. It is a Vite + React + TypeScript project with no CSS framework and no animation library.
+
+## 1. Goal
+
+**The component.** `PullCord` is a theme switch in the form of a lamp's pull cord. A cord hangs from the top edge of its container; on its end is a small capsule handle. Below it sits a 400 × 440 card that shows the current state of light: a small label row ("Light" and the hours the mode covers), the mode name, a dot-matrix display (a dotted moon or sun over a dotted horizon, and the time in 5 × 7 dotted digits), and a bottom panel with a gradient that holds two readings (Glow, Warmth), four mode buttons and a round "next" button. There are four modes: **Night, Dawn, Day, Dusk**. Switching floods the new mode out in a circle from the point where the cord hangs, across the whole container; while the flood grows, the old mode stays visible outside the circle. The handle flips round its vertical axis and changes finish and glyph; the cord changes colour.
+
+What a person can do, with mouse, touch and keyboard:
+
+- **Pull the handle** down and let go. Past 64 px a "Release for <next mode>" chip appears next to the handle and the handle clicks 5 px further (detent); letting go there switches to the next mode and the handle snaps up and swings. Let go short of the threshold and it springs back without switching. Beyond 90 px the pull gets stiffer; it stops at 132 px. Pulling sideways swings the cord.
+- **Click or tap the handle** — next mode, with a small bounce. Enter or Space when it has focus.
+- **Pick a mode** with the four buttons in the panel (a radio group), or step with the round button.
+- **Keys 1–4** pick a mode; **arrows** step forward and back.
+- **Move the pointer past the handle** and it sways.
+- The chosen mode is kept in `sessionStorage` for the session.
+
+All transitions are interruptible: pressing again mid-flood starts a new flood on top (up to three at once).
+
+The component fills its container. Its design size is 440 × 740; below that it scales down as a whole. The cord is anchored at the top centre; the card is centred, 6 px below the middle; the rest length of the cord is `cardTop − 116`.
+
+**The demo scene.** `DemoStage` is a 1440 × 900 scene (safe zone: the central 1440 × 810) that holds the component at full size; card + handle take 62 % of the frame height. A virtual cursor plays a 14 s script with the same model events a person sends:
+
+- 0–2 s Night; the cursor comes in and passes the handle, which sways
+- 2.25–3.2 s pull → Dawn
+- 5.6 s tap on the handle → Day
+- 8.6–9.3 s pull at an angle → Dusk, the handle swings wide
+- 11.6 s first mode button → Night; the cursor leaves; the loop is seamless
+
+Modes: plain open = demo until the first human action (pointer move over the component, click, touch, key, wheel), then full interaction; the demo returns after 10 s idle; if a mode was already chosen in this session the page opens with it and no demo. `?demo=0` = no demo; `?rec` = demo only on a virtual clock, input ignored, frames driven by `window.__render(t)`, `document.documentElement.dataset.ready === "1"` when ready; `?t=6` = still demo frame at 6 s. Space pauses the demo, R restarts it. With `prefers-reduced-motion` there is no demo and modes switch without motion.
+
+**The Paper look.** Pull Cord in warm paper and ink. Day is the paper itself: a flat #E7E5E0 ground, a #F8F7F4 tile with a white top edge and a long soft shadow, and an ink-black handle on a plain ink cord. Dawn cools to a pale lavender ground with a soft ultramarine-tinted panel. Night and Dusk are the paper's dark tile: Night near-black with an ultramarine glow at top right, Dusk a lifted ink page with the glow at top left. The dot display uses round dots, the sun and moon in ultramarine on light modes and white on dark, the time in ink dots. The panel is a gradient of the one accent, the selected mode button an ink or paper pill, the release chip an ultramarine pill in mono. Type is thin Geist with Geist Mono captions; a small ultramarine dot leads the label.
+
+This is the **Paper theme** of Pull Cord: its layout, words, modes, behaviour, the demo
+and its timing are the Original's (the same `window.__render(t)` moments); only the look changes: each mode's page,
+card, display, panel, buttons, handle and cord, the cursor and the type. Where a colour above differs from the look,
+the look wins.
+
+## 2. Stack and setup
+
+The project is written by hand, without a scaffolding tool.
+
+```
+mkdir pull-cord
+cd pull-cord
+mkdir -p public/fonts src/styles src/lib src/components
+```
+
+Create every file listed in section 7, then:
+
+```
+npm install
+curl -fsSL -o "public/fonts/Geist-Variable.woff2" "https://assets.uberdesigner.ai/pull-cord-paper/Geist-Variable.woff2"
+curl -fsSL -o "public/fonts/GeistMono-Variable.woff2" "https://assets.uberdesigner.ai/pull-cord-paper/GeistMono-Variable.woff2"
+curl -fsSL -o "public/fonts/OFL-Geist.txt" "https://assets.uberdesigner.ai/pull-cord-paper/OFL-Geist.txt"
+curl -fsSL -o "public/fonts/OFL-GeistMono.txt" "https://assets.uberdesigner.ai/pull-cord-paper/OFL-GeistMono.txt"
+npm run dev
+```
+
+```
+index.html
+package.json
+tsconfig.json
+vite.config.ts
+README.md
+public/fonts/Geist-Variable.woff2
+public/fonts/GeistMono-Variable.woff2
+public/fonts/OFL-Geist.txt
+public/fonts/OFL-GeistMono.txt
+src/main.tsx
+src/content.ts                     modes, copy, glyphs
+src/styles/tokens.css              card colours per mode, radii, font
+src/styles/global.css              @font-face, fixed page
+src/lib/math.ts                    clamp, lerp, easings, closed-form spring
+src/lib/state.ts                   the model: state, events, layout of the container
+src/lib/render.ts                  a frame from state and time; dot display; handle SVG
+src/lib/input.ts                   mouse, touch, keyboard → model events
+src/lib/demo.ts                    demo script: cursor path and presses
+src/lib/engine.ts                  demo stage runtime: clocks, modes, __render, cursor
+src/components/PullCord.tsx        the component
+src/components/PullCord.module.css
+src/components/DemoStage.tsx       the 1440 × 900 showcase scene
+src/components/DemoStage.module.css
+```
+
+## 3. Design tokens
+
+Night page #0B0B0E, card #121215 with radial rgba(43,54,255,.55) at 75% 15%, panel #2431D8 to #0C0D26, text #F4F3F0. Dawn page #D6D7E4, card #F3F3F8, panel #E4E6FF to #BFC5FF, ink #141416. Day page #E7E5E0, card #F8F7F4, panel #F0EFEA to #E3E1DB, muted #8B887F. Dusk page #17171D, card #1D1D24 with a glow at top left, panel #2B36FF to #0F1245. Accent #2B36FF in every mode. Card radius 38, panel radius 28, no glass, no grain, no page dot grid. Handles: paper (Night), ink (Dawn), ultramarine (Day), deep ultramarine (Dusk); sheen alpha lowered to .1 on light, shadows softened. Chip and cord colours changed in render.ts and content.ts. Geist 300 for title and readouts (40 px, 18 px), 400 for labels (13 to 14 px), Geist Mono 400 and 500 for times, readout captions and the chip (10.5 to 12 px).
+
+Page and accent colours, cord and handle finishes are in `src/content.ts`; card surfaces are in `src/styles/tokens.css` (section 7).
+
+## 4. Assets
+
+- `public/fonts/Geist-Variable.woff2` from `https://assets.uberdesigner.ai/pull-cord-paper/Geist-Variable.woff2` (SIL Open Font License 1.1)
+- `public/fonts/GeistMono-Variable.woff2` from `https://assets.uberdesigner.ai/pull-cord-paper/GeistMono-Variable.woff2` (SIL Open Font License 1.1)
+- `public/fonts/OFL-Geist.txt` from `https://assets.uberdesigner.ai/pull-cord-paper/OFL-Geist.txt` (SIL Open Font License 1.1)
+- `public/fonts/OFL-GeistMono.txt` from `https://assets.uberdesigner.ai/pull-cord-paper/OFL-GeistMono.txt` (SIL Open Font License 1.1)
+- No images. The display, glyphs and handle are drawn in code (canvas and SVG).
+
+## 5. Layout
+
+Inside the component, in its design pixels (the container size divided by `k = min(1, width / 440, height / 740)`), back to front:
+
+1. Four painted faces of the card, one per possible flood (`[data-face=paint]`): the page background with its dot grid, and the card. Face 0 shows the base mode; faces 1–3 show floods still in flight, each clipped by `circle(r at cordX 0)`.
+2. The flood ring: an SVG circle on the edge of the newest flood, accent colour, fading out.
+3. The rig: an SVG with the cord (a quadratic curve from the top edge to the handle) and the handle (a 42 × 74 capsule with a 5 × 5 dot glyph and a small cap).
+4. The "Release for …" chip, next to the handle.
+5. The control face (`[data-face=ctl]`): the same card with real `button`s, painted fully transparent; the handle button (64 × 96) follows the handle.
+
+Card, 400 × 440, radius 40: label row at top 24 (side insets 26); title at top 54, 44 px line; display canvas 356 × 180 at (22, 104); panel inset 10 px from the sides and bottom, 138 px tall, radius 30: readings at top 16 (insets 22), caption centred at top 25; button row 14 px from the panel edges: a pill (52 px tall, radius 26) of four 54 × 40 mode buttons and a 52 px round button.
+
+## 6. Interaction and motion
+
+- **State** (`src/lib/state.ts`): current mode, base mode (fully flooded), floods in flight, flip of the handle, cord colour fade, three springs (cord stretch: ω 20, ζ .28; swing angle: ω 6, ζ .15; handle wobble: ω 11, ζ .2), drag, armed, hover, pressed.
+- **Springs are solved in closed form**: every value is a function of the time since the last event, so any frame can be drawn directly and replayed exactly.
+- **Timing**: flood 1.05 s, radius grows as `1 − (1 − p)^2.6` to cover the container; handle flip 0.5 s (horizontal scale `|cos(π · smoothstep(p))|`, face swaps at half); cord colour 0.4 s.
+- **Release past the threshold**: stretch spring gets velocity `drag velocity − 720`, swing keeps the drag angle velocity, wobble is kicked by `−angle · 7 − 0.6`. A click kicks the stretch by 460; buttons and keys by 300 with a smaller swing.
+- **Pointer sway**: within 120 px of the handle centre, horizontal pointer motion kicks swing and wobble, smoothly weighted by distance.
+- **Demo**: the cursor path is written as offsets from three anchors the component reports (top of the handle at rest, card centre, first mode button), so the script fits any container. The demo runs on a fixed 120 Hz step; `window.__render(t)` replays it from 0 to `t`, so the same `t` always gives the same frame.
+
+Keep exactly: the threshold 64 / 90 / 132 px, the flood timing and curve, spring constants, the demo script and the four palettes.
+
+## 7. Files
+
+Create every file below with exactly this content.
+
+### `index.html`
+
+````html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#E7E5E0" />
+    <meta name="description" content="Pull Cord in Paper: a lamp pull cord that floods four light modes over warm paper tiles, ink type and one ultramarine accent." />
+    <title>Pull Cord</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+````
+
+### `package.json`
+
+````json
+{
+  "name": "pull-cord",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "lint": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^7.0.0"
+  }
+}
+````
+
+### `tsconfig.json`
+
+````json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src", "vite.config.ts"]
+}
+````
+
+### `vite.config.ts`
+
+````ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({ base: './', plugins: [react()] });
+````
+
+### `README.md`
+
+````md
+# Pull Cord
+
+Pull Cord in the Paper look: warm paper tiles, thin Geist numerals, Geist Mono captions and one ultramarine accent; Night and Dusk are ink-dark states. Pull the cord and the next state of light (Night, Dawn, Day, Dusk) floods out in a circle from where the cord hangs.
+The look lives in `src/content.ts` (mode colours), `src/styles/tokens.css` (card materials), `PullCord.module.css` and the colour strings in `src/lib/render.ts`.
+
+```
+npm install
+npm run dev      # demo scene, http://localhost:5173
+npm run build
+```
+
+## Use the component
+
+```tsx
+import { PullCord } from './components/PullCord';
+
+<div style={{ width: 480, height: 760 }}>
+  <PullCord defaultTheme="night" onChange={id => document.documentElement.dataset.theme = id} />
+</div>
+```
+
+It fills its container: the cord hangs from the top edge, the card sits in the middle, the flood covers the whole box. Below 440 × 740 it scales down as a whole.
+
+| Prop | Default | |
+|---|---|---|
+| `content` | `CONTENT` | modes, copy and glyphs from `src/content.ts` |
+| `defaultTheme` | first mode | mode id to start with |
+| `remember` | `true` | keep the chosen mode in `sessionStorage` for the session |
+| `hotkeys` | `true` | 1–4 and arrows on the whole page; `false` = only while focus is inside |
+| `onChange(id)` | — | called when a person changes the mode |
+
+Modes, copy and glyphs live in `src/content.ts`; card colours, radii and type in `src/styles/tokens.css` (one block per mode id).
+
+## What a person can do
+
+- Pull the handle down and let go: past the threshold (64 px) the next mode comes on and a "Release for …" chip shows; short of it the handle springs back.
+- Click or tap the handle — next mode. Enter or Space when it has focus.
+- Pick a mode with the four buttons in the panel, or step with the round button.
+- Keys 1–4 and the arrows.
+- Move the pointer past the handle and it sways.
+
+## Demo scene
+
+`src/components/DemoStage.tsx` is the 1440 × 900 scene used for the preview video. A virtual cursor plays the 14 s script with the same model events a person sends.
+
+| URL | Mode |
+|---|---|
+| `/` | demo until the first human action, back after 10 s idle; skipped when a mode is already remembered |
+| `/?demo=0` | no demo |
+| `/?rec` | demo only on a virtual clock, input ignored; drive frames with `window.__render(t)`; `html[data-ready="1"]` when ready |
+| `/?t=6` | still frame of the demo at 6 s, Space plays on |
+
+Space pauses the demo, R restarts it. With `prefers-reduced-motion` there is no demo and modes switch without motion.
+
+Fonts: Geist and Geist Mono, SIL Open Font License 1.1 (`public/fonts/OFL-Geist.txt`, `OFL-GeistMono.txt`).
+````
+
+### `src/main.tsx`
+
+````tsx
+import { createRoot } from 'react-dom/client';
+import './styles/tokens.css';
+import './styles/global.css';
+import { DemoStage } from './components/DemoStage';
+
+createRoot(document.getElementById('root')!).render(<DemoStage />);
+````
+
+### `src/content.ts`
+
+````ts
+/* Everything a client would change: modes, copy, glyphs.
+   Colours of the card surfaces live in src/styles/tokens.css under the same theme ids. */
+
+export type Sky = 'moon' | 'rise' | 'sun' | 'set';
+
+export interface Theme {
+  id: string;
+  name: string;
+  sky: Sky;            // what the dot display draws
+  time: string;        // shown in dotted digits, HH:MM
+  span: string;        // hours the mode covers
+  glow: string;
+  warm: string;
+  bg: string;          // page colour, also used by the flood ring, chip and cursor
+  fg: string;
+  ac: string;          // accent: the flood ring and the chip dot
+  cord: string;        // cord colour
+  knob: [string, string]; // pull handle gradient
+  rim: string;         // pull handle edge
+  dot: string;         // lit dots on the pull handle
+  glyph: string[];     // 5 × 5 dot glyph, '#' = lit
+}
+
+export const THEMES: Theme[] = [
+  { id: 'night', name: 'Night', sky: 'moon', time: '23:40', span: '22:00 – 05:00', glow: '12%', warm: '2200 K',
+    bg: '#0B0B0E', fg: '#F4F3F0', ac: '#2B36FF', cord: '#8B887F', knob: ['#FBFAF7', '#DAD8D1'], rim: '#FFFFFF', dot: '#141416',
+    glyph: ['.##..', '##...', '##...', '##...', '.##..'] },
+  { id: 'dawn', name: 'Dawn', sky: 'rise', time: '06:10', span: '05:00 – 08:00', glow: '46%', warm: '3400 K',
+    bg: '#D6D7E4', fg: '#141416', ac: '#2B36FF', cord: '#141416', knob: ['#2A2A2F', '#141416'], rim: '#4A4A52', dot: '#F8F7F4',
+    glyph: ['..#..', '.###.', '#####', '.....', '#####'] },
+  { id: 'day', name: 'Day', sky: 'sun', time: '12:30', span: '08:00 – 18:00', glow: '100%', warm: '5600 K',
+    bg: '#E7E5E0', fg: '#141416', ac: '#2B36FF', cord: '#141416', knob: ['#3A45FF', '#2B36FF'], rim: '#6F78FF', dot: '#FFFFFF',
+    glyph: ['#.#.#', '.###.', '#####', '.###.', '#.#.#'] },
+  { id: 'dusk', name: 'Dusk', sky: 'set', time: '19:45', span: '18:00 – 22:00', glow: '38%', warm: '2700 K',
+    bg: '#17171D', fg: '#F4F3F0', ac: '#2B36FF', cord: '#B9B7C4', knob: ['#3440FF', '#12164F'], rim: '#6A73FF', dot: '#F4F3F0',
+    glyph: ['.....', '.###.', '#####', '.....', '#.#.#'] },
+];
+
+export const NEXT_GLYPH = ['..#..', '...#.', '#####', '...#.', '..#..'];
+
+export const COPY = {
+  label: 'Light',
+  glow: 'Glow',
+  warm: 'Warmth',
+  cap: 'Pull the cord',
+  release: 'Release for ',
+  group: 'Light',
+  modes: 'Light mode',
+  next: 'Next mode',
+  mode: (name: string, key: number) => `${name}, key ${key}`,
+  tag: (cur: string, next: string) => `Pull cord: ${cur}. Press to switch to ${next}, or pull down and release`,
+};
+
+export const STORE_KEY = 'pull-cord:theme';
+
+export interface Content { themes: Theme[]; copy: typeof COPY; nextGlyph: string[] }
+export const CONTENT: Content = { themes: THEMES, copy: COPY, nextGlyph: NEXT_GLYPH };
+````
+
+### `src/styles/tokens.css`
+
+````css
+/* Paper tokens. One block per mode; ids match THEMES in src/content.ts. */
+:root {
+  --pc-font: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pc-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --pc-card-radius: 38px;
+  --pc-panel-radius: 28px;
+  --pc-pill-radius: 26px;
+  --pc-accent: #2B36FF;
+}
+
+/* Night: ink page, the dark paper tile with its ultramarine glow */
+[data-pc-theme="night"] {
+  --pc-bg: #0B0B0E; --pc-fg: #F4F3F0; --pc-mut: rgba(244,243,240,.55); --pc-perf: rgba(255,255,255,0);
+  --pc-card: radial-gradient(260px 220px at 75% 15%, rgba(43,54,255,.55), transparent 70%), #121215;
+  --pc-line: rgba(255,255,255,.07);
+  --pc-panel: linear-gradient(165deg, #2431D8 0%, #151A6E 48%, #0C0D26 100%);
+  --pc-pfg: #F4F3F0; --pc-pmut: rgba(244,243,240,.62); --pc-pill: rgba(255,255,255,.1); --pc-knob: #F4F3F0; --pc-kfg: #141416;
+  --pc-sh: 0 28px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+  --pc-dot: #F4F3F0;
+}
+/* Dawn: cool pale ground, soft ultramarine tint, ink type */
+[data-pc-theme="dawn"] {
+  --pc-bg: #D6D7E4; --pc-fg: #141416; --pc-mut: #7C7A88; --pc-perf: rgba(20,20,22,0);
+  --pc-card: #F3F3F8; --pc-line: rgba(20,20,22,.06);
+  --pc-panel: linear-gradient(180deg, #E4E6FF 0%, #BFC5FF 100%);
+  --pc-pfg: #141416; --pc-pmut: rgba(20,20,22,.58); --pc-pill: rgba(20,20,22,.06); --pc-knob: #141416; --pc-kfg: #FFFFFF;
+  --pc-sh: inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,40,70,.38), 0 2px 4px rgba(40,40,70,.05);
+  --pc-dot: #141416;
+}
+/* Day: the paper itself, flat warm ground, white-edged tile */
+[data-pc-theme="day"] {
+  --pc-bg: #E7E5E0; --pc-fg: #141416; --pc-mut: #8B887F; --pc-perf: rgba(20,20,22,0);
+  --pc-card: #F8F7F4; --pc-line: rgba(20,20,22,.05);
+  --pc-panel: linear-gradient(180deg, #F0EFEA 0%, #E3E1DB 100%);
+  --pc-pfg: #141416; --pc-pmut: rgba(20,20,22,.56); --pc-pill: rgba(20,20,22,.06); --pc-knob: #141416; --pc-kfg: #FFFFFF;
+  --pc-sh: inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,34,20,.35), 0 2px 4px rgba(40,34,20,.04);
+  --pc-dot: #141416;
+}
+/* Dusk: lifted ink page, the glow sinks to the bottom of the card */
+[data-pc-theme="dusk"] {
+  --pc-bg: #17171D; --pc-fg: #F4F3F0; --pc-mut: rgba(244,243,240,.55); --pc-perf: rgba(255,255,255,0);
+  --pc-card: radial-gradient(300px 190px at 22% 0%, rgba(43,54,255,.42), transparent 70%), #1D1D24;
+  --pc-line: rgba(255,255,255,.07);
+  --pc-panel: linear-gradient(20deg, #2B36FF 0%, #1A2096 45%, #0F1245 100%);
+  --pc-pfg: #F4F3F0; --pc-pmut: rgba(244,243,240,.66); --pc-pill: rgba(8,10,40,.45); --pc-knob: #F4F3F0; --pc-kfg: #141416;
+  --pc-sh: 0 28px 60px -30px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.07);
+  --pc-dot: #F4F3F0;
+}
+````
+
+### `src/styles/global.css`
+
+````css
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+html, body { margin: 0; height: 100%; }
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #E7E5E0;
+  font-family: var(--pc-font);
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#root { position: absolute; inset: 0; }
+````
+
+### `src/lib/math.ts`
+
+````ts
+export const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
+export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+export const smooth = (p: number) => { p = clamp(p, 0, 1); return p * p * (3 - 2 * p); };
+export const outCubic = (p: number) => { p = clamp(p, 0, 1); return 1 - Math.pow(1 - p, 3); };
+
+export type RGB = [number, number, number];
+export const rgb = (hex: string): RGB => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+export const css = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+
+/* Damped spring solved in closed form: the value is a pure function of the time
+   passed since the last event, so any frame can be drawn directly and replayed exactly. */
+export class Spring {
+  x0 = 0; v0 = 0; t0 = 0; target = 0;
+  constructor(public w: number, public z: number, public still = false) {}
+  at(t: number): [number, number] {
+    if (this.still) return [this.target, 0];
+    const dt = Math.max(0, t - this.t0), w = this.w, z = this.z, sg = z * w, wd = w * Math.sqrt(1 - z * z);
+    const a = this.x0 - this.target, B = (this.v0 + sg * a) / wd, e = Math.exp(-sg * dt), c = Math.cos(wd * dt), s = Math.sin(wd * dt);
+    return [this.target + e * (a * c + B * s), e * (this.v0 * c + (-sg * B - a * wd) * s)];
+  }
+  set(t: number, x: number, v: number, target: number) { this.t0 = t; this.x0 = x; this.v0 = v; this.target = target; }
+  kick(t: number, dv: number, vmax?: number) {
+    const c = this.at(t); let v = c[1] + dv;
+    if (vmax) v = clamp(v, -vmax, vmax);
+    this.set(t, c[0], v, this.target);
+  }
+}
+````
+
+### `src/lib/state.ts`
+
+````ts
+/* The state machine. One model, two event sources (a person, the demo cursor).
+   States: idle · dragging · armed (pulled past the threshold) · switching (floods in flight).
+   Events: select, step, tagDown, dragTo, tagUp, ptrMove. Time only moves through advance(t). */
+import { Spring, clamp, lerp, smooth, type RGB } from './math';
+
+export type Src = 'human' | 'demo';
+export type How = 'pull' | 'click' | 'swatch' | 'key';
+
+export const PULL = { threshold: 64, linear: 90, max: 132, slack: -8 };
+export const TAG_CY = 45;            // centre of the handle below the cord end
+export const DESIGN = { cardW: 400, cardH: 440, minW: 440, minH: 740 };
+
+export interface Geo { k: number; w: number; h: number; ax: number; ay: number; L: number; cardX: number; cardY: number; rmax: number }
+export interface Drag { gx: number; gy: number; sx: number; sy: number; t0: number; moved: boolean; src: Src; pid: number; lt: number; ps: number; pth: number; vs: number; vth: number }
+export interface Pose { s: number; sv: number; th: number; thv: number; rot: number; len: number; x: number; y: number }
+export interface State {
+  t: number; theme: number; base: number;
+  floods: { theme: number; t0: number }[];
+  flip: { from: number; to: number; t0: number };
+  cord: { from: RGB; to: number; t0: number };
+  s: Spring; th: Spring; wob: Spring;
+  drag: Drag | null; armed: boolean; armedT: number; chipTheme: number;
+  ptr: { x: number; y: number } | null; hover: string | null; pressed: string | null;
+}
+
+export interface ModelOptions {
+  reduced: boolean;
+  onSelect?: (i: number, src: Src) => void;
+  onArm?: (src: Src) => void;
+}
+
+export function layoutGeo(geo: Geo, width: number, height: number) {
+  const k = Math.min(1, width / DESIGN.minW, height / DESIGN.minH) || 1;
+  const w = width / k, h = height / k;
+  geo.k = k; geo.w = w; geo.h = h; geo.ax = w / 2; geo.ay = 0;
+  geo.cardX = w / 2 - DESIGN.cardW / 2;
+  geo.cardY = h / 2 + 6 - DESIGN.cardH / 2;
+  geo.L = geo.cardY - 116;
+  geo.rmax = Math.hypot(w / 2, h) + 12;
+}
+
+export type Model = ReturnType<typeof createModel>;
+
+export function createModel(cords: RGB[], opts: ModelOptions) {
+  const N = cords.length, rm = opts.reduced;
+  const FLOOD = rm ? 1e-6 : 1.05, FLIP = rm ? 1e-6 : 0.5, CORD_FADE = rm ? 1e-6 : 0.4;
+  const geo: Geo = { k: 1, w: 1440, h: 900, ax: 720, ay: 0, L: 120, cardX: 520, cardY: 236, rmax: 1200 };
+
+  const fresh = (theme: number): State => ({
+    t: 0, theme, base: theme, floods: [],
+    flip: { from: theme, to: theme, t0: -9 },
+    cord: { from: cords[theme], to: theme, t0: -9 },
+    s: new Spring(20, .28, rm), th: new Spring(6, .15, rm), wob: new Spring(11, .2, rm),
+    drag: null, armed: false, armedT: -9, chipTheme: 0, ptr: null, hover: null, pressed: null,
+  });
+  let S = fresh(0);
+
+  const faceAt = (t: number) => ((t - S.flip.t0) / FLIP >= .5 ? S.flip.to : S.flip.from);
+  const cordAt = (t: number): RGB => {
+    const p = smooth((t - S.cord.t0) / CORD_FADE), a = S.cord.from, b = cords[S.cord.to];
+    return [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
+  };
+  const pose = (t: number): Pose => {
+    const s = S.s.at(t), th = S.th.at(t), wb = S.wob.at(t), len = geo.L + s[0];
+    return { s: s[0], sv: s[1], th: th[0], thv: th[1], rot: th[0] + wb[0], len, x: geo.ax + len * Math.sin(th[0]), y: geo.ay + len * Math.cos(th[0]) };
+  };
+  const inTag = (ps: Pose, x: number, y: number) => {
+    const dx = x - ps.x, dy = y - ps.y, c = Math.cos(ps.rot), s = Math.sin(ps.rot);
+    const lx = dx * c - dy * s, ly = dx * s + dy * c;
+    return Math.abs(lx) <= 32 && ly >= -2 && ly <= 92;
+  };
+  const advance = (t: number) => {
+    S.t = t;
+    while (S.floods.length && t - S.floods[0].t0 >= FLOOD) S.base = S.floods.shift()!.theme;
+  };
+
+  function select(i: number, src: Src, how: How) {
+    const t = S.t;
+    if (how !== 'pull' && !S.drag) {
+      const kk = how === 'click' ? 1 : .4;
+      S.s.kick(t, how === 'click' ? 460 : 300);
+      S.th.kick(t, (i % 2 ? 1 : -1) * .22 * kk, 2);
+      S.wob.kick(t, (i % 2 ? -1 : 1) * .9 * kk);
+    }
+    if (i === S.theme) return;
+    S.flip = { from: faceAt(t), to: i, t0: t };
+    S.cord = { from: cordAt(t), to: i, t0: t };
+    S.theme = i;
+    S.floods.push({ theme: i, t0: t });
+    while (S.floods.length > 3) S.base = S.floods.shift()!.theme;
+    opts.onSelect?.(i, src);
+  }
+  const step = (d: number, src: Src, how: How) => select((S.theme + d + N) % N, src, how);
+  function action(id: string, src: Src) {
+    if (id === 'next') step(1, src, 'swatch');
+    else if (id.slice(0, 2) === 'sw') select(+id.slice(2), src, 'swatch');
+  }
+
+  function ptrMove(x: number, y: number) {
+    const t = S.t, p = S.ptr;
+    if (S.drag) { dragTo(x, y); S.ptr = { x, y }; return; }
+    if (p) {
+      const dx = clamp(x - p.x, -40, 40);
+      if (dx) {
+        const ps = pose(t), cx = ps.x + TAG_CY * Math.sin(ps.rot), cy = ps.y + TAG_CY * Math.cos(ps.rot), d = Math.hypot(x - cx, y - cy);
+        if (d < 120) { let f = 1 - d / 120; f *= f * (3 - 2 * f); S.th.kick(t, .0066 * dx * f, 1.9); S.wob.kick(t, .012 * dx * f, 4); }
+      }
+    }
+    S.ptr = { x, y };
+  }
+  function tagDown(x: number, y: number, src: Src, pid = 0) {
+    const t = S.t, ps = pose(t);
+    S.drag = { gx: x - ps.x, gy: y - ps.y, sx: x, sy: y, t0: t, moved: false, src, pid, lt: t, ps: ps.s, pth: ps.th, vs: 0, vth: 0 };
+    S.s.set(t, ps.s, 0, ps.s); S.th.set(t, ps.th, 0, ps.th);
+    S.armed = false; S.pressed = 'tag'; S.ptr = { x, y };
+  }
+  function dragTo(x: number, y: number) {
+    const d = S.drag!, t = S.t;
+    if (!d.moved) { if (Math.hypot(x - d.sx, y - d.sy) < 5) return; d.moved = true; }
+    const vx = x - d.gx - geo.ax, vy = Math.max(20, y - d.gy - geo.ay), raw = Math.hypot(vx, vy) - geo.L, ang = clamp(Math.atan2(vx, vy), -1, 1);
+    const s = raw < 0 ? Math.max(raw * .15, PULL.slack) : raw <= PULL.linear ? raw : Math.min(PULL.max, PULL.linear + (raw - PULL.linear) * .35);
+    const dt = t - d.lt;
+    if (dt > 1e-4) { d.vs = lerp(d.vs, (s - d.ps) / dt, .5); d.vth = lerp(d.vth, (ang - d.pth) / dt, .5); d.lt = t; d.ps = s; d.pth = ang; }
+    S.s.set(t, s, 0, s); S.th.set(t, ang, 0, ang);
+    const arm = s >= PULL.threshold;
+    if (arm !== S.armed) { S.armed = arm; S.armedT = t; if (arm) { S.chipTheme = (S.theme + 1) % N; opts.onArm?.(d.src); } }
+  }
+  function tagUp(src: Src, cancel = false) {
+    const d = S.drag; if (!d) return;
+    const t = S.t, ps = pose(t), click = !cancel && !d.moved && t - d.t0 < .4, armed = !cancel && S.armed;
+    if (t - d.lt > .12) { d.vs = 0; d.vth = 0; }
+    S.drag = null; S.pressed = null;
+    if (S.armed) { S.armed = false; S.armedT = t; }
+    if (click) { S.s.set(t, ps.s, 0, 0); S.th.set(t, ps.th, 0, 0); step(1, src, 'click'); }
+    else if (armed) {
+      S.s.set(t, ps.s, clamp(d.vs, -500, 500) - 720, 0); S.th.set(t, ps.th, clamp(d.vth, -4, 4), 0); S.wob.kick(t, -ps.th * 7 - .6);
+      step(1, src, 'pull');
+    } else { S.s.set(t, ps.s, clamp(d.vs, -500, 500), 0); S.th.set(t, ps.th, clamp(d.vth, -4, 4), 0); }
+  }
+
+  return {
+    N, geo, FLOOD, FLIP,
+    get S() { return S; },
+    reset(theme: number) { S = fresh(theme); },
+    faceAt, cordAt, pose, inTag, advance, select, step, action, ptrMove, tagDown, dragTo, tagUp,
+  };
+}
+````
+
+### `src/lib/render.ts`
+
+````ts
+/* A frame is a function of state and time: draw() reads the model and writes the DOM. */
+import type { Content, Theme } from '../content';
+import { clamp, css, outCubic, smooth } from './math';
+import { PULL, TAG_CY, type Model } from './state';
+
+/* ---------- dot glyphs and digits ---------- */
+export function glyphDots(g: string[], pitch: number, r: number) {
+  const out: { x: number; y: number }[] = [];
+  g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row.charAt(x) === '#') out.push({ x: r + x * pitch, y: r + y * pitch }); });
+  return { dots: out, size: (g.length - 1) * pitch + r * 2 };
+}
+
+const DIG: Record<string, string> = {
+  '0': '.###.#...##...##...##...##...#.###.', '1': '..#...##....#....#....#....#...###.', '2': '.###.#...#....#...#...#...#....#####',
+  '3': '.###.#...#....#..##.....##...#.###.', '4': '...#...##..#.#.#..#.#####...#....#.', '5': '######....####.....#....##...#.###.',
+  '6': '..##..#...#....####.#...##...#.###.', '7': '#####....#...#...#...#....#....#...', '8': '.###.#...##...#.###.#...##...#.###.',
+  '9': '.###.#...##...#.####....#...#..##..', ':': '.......#.......#...',
+};
+
+/* The light display: a disc of dots (lit dots large, shaded dots small) and the time in 5 × 7 dotted digits.
+   Drawn at 2× into a 712 × 360 canvas shown at 356 × 180. */
+export function drawDisplay(cv: HTMLCanvasElement, th: Theme) {
+  const c = cv.getContext('2d')!, k = 2;
+  c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 356, 180); c.fillStyle = th.fg;
+  const light = luma(th.bg) >= .5, lit = light ? th.ac : th.fg;
+  const dot = (x: number, y: number, r: number, a: number, col = th.fg) => { c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
+  const cx = 178, cy = 60, R = 50, p = 8, sky = th.sky;
+  for (let y = -56; y <= 56; y += p) for (let x = -56; x <= 56; x += p) {
+    if (Math.hypot(x, y) > R) continue;
+    let on = true;
+    if (sky === 'moon') on = Math.hypot(x - 20, y + 12) > 44;
+    else if (sky === 'rise') on = y < 8;
+    else if (sky === 'set') on = y < -8;
+    dot(cx + x, cy + y, on ? 2.7 : .9, on ? 1 : .4, on ? lit : th.fg);
+  }
+  if (sky === 'moon') [[-150, -30], [-112, 22], [-84, -44], [96, -40], [130, 6], [158, -22], [-140, 52], [112, 48]].forEach((s, i) => dot(cx + s[0], cy + s[1], i % 3 ? .9 : 1.4, .6));
+  if (sky === 'rise' || sky === 'set') { const hy = sky === 'rise' ? 12 : -4; for (let x = -152; x <= 152; x += p) if (Math.abs(x) > R + 2 || sky === 'set') dot(cx + x, cy + hy, 1, .5); }
+  if (sky === 'sun') for (let a = 0; a < 16; a++) { const an = a / 16 * 6.2832; dot(cx + Math.cos(an) * 66, cy + Math.sin(an) * 66, 1.5, .8, lit); if (a % 2 === 0) dot(cx + Math.cos(an) * 78, cy + Math.sin(an) * 78, 1, .5); }
+  if (sky === 'set') [[-120, -40], [-70, -52], [88, -48], [140, -30]].forEach(s => dot(cx + s[0], cy + s[1], 1, .6));
+  const txt = th.time, pp = 5.4, wch = (ch: string) => (ch === ':' ? 3 : 5);
+  let tw = 0;
+  for (let i = 0; i < txt.length; i++) tw += wch(txt.charAt(i)) * pp + (i < txt.length - 1 ? pp * 1.4 : 0);
+  let ox = 178 - tw / 2 + pp / 2;
+  const oy = 134;
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt.charAt(i), w = wch(ch), m = DIG[ch] ?? '';
+    for (let y = 0; y < 7; y++) for (let x = 0; x < w; x++) if (m.charAt(y * w + x) === '#') dot(ox + x * pp, oy + y * pp, 2.05, 1);
+    ox += w * pp + pp * 1.4;
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------- the pull handle: one capsule, four finishes ---------- */
+export function buildRig(svg: SVGSVGElement, themes: Theme[], uid: string) {
+  let defs = '', skins = '';
+  themes.forEach((t, i) => {
+    defs += `<linearGradient id="${uid}kg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t.knob[0]}"/><stop offset="1" stop-color="${t.knob[1]}"/></linearGradient>`;
+    const dark = luma(t.bg) < .5;
+    let dots = '';
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+      const on = t.glyph[y].charAt(x) === '#';
+      dots += `<circle cx="${(x - 2) * 5.6}" cy="${47 + (y - 2) * 5.6}" r="${on ? 1.9 : .7}" fill="${t.dot}" fill-opacity="${on ? 1 : .28}"/>`;
+    }
+    skins += `<g data-skin="${i}" filter="url(#${uid}ksh${dark ? 'D' : 'L'})">` +
+      `<rect x="-21" y="10" width="42" height="74" rx="21" fill="url(#${uid}kg${i})"/>` +
+      `<rect x="-21" y="10" width="42" height="74" rx="21" fill="url(#${uid}sheen)" opacity="${dark ? .18 : .1}"/>` +
+      `<rect x="-20.4" y="10.6" width="40.8" height="72.8" rx="20.4" fill="none" stroke="${t.rim}" stroke-opacity=".55" stroke-width="1.1"/>${dots}` +
+      `<rect x="-6" y="3" width="12" height="9" rx="3" fill="${t.knob[1]}" stroke="${t.rim}" stroke-opacity=".5" stroke-width="1"/></g>`;
+  });
+  svg.innerHTML = `<defs>${defs}` +
+    `<filter id="${uid}kshD" x="-120%" y="-40%" width="340%" height="200%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000" flood-opacity=".6"/></filter>` +
+    `<filter id="${uid}kshL" x="-120%" y="-40%" width="340%" height="200%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#28221a" flood-opacity=".26"/></filter>` +
+    `<linearGradient id="${uid}sheen" gradientUnits="userSpaceOnUse" x1="-16" y1="0" x2="16" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>` +
+    `</defs><path data-el="cord" fill="none" stroke-linecap="round"/><g data-el="tag"><g data-el="flip">${skins}</g></g>`;
+  const q = <T extends Element>(s: string) => svg.querySelector(s) as T;
+  return {
+    cord: q<SVGPathElement>('[data-el=cord]'), tag: q<SVGGElement>('[data-el=tag]'), flip: q<SVGGElement>('[data-el=flip]'),
+    sheen: q<SVGLinearGradientElement>(`#${uid}sheen`), skins: themes.map((_, i) => q<SVGGElement>(`[data-skin="${i}"]`)),
+  };
+}
+function luma(hex: string) { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114) / 255; }
+
+/* ---------- layers ---------- */
+export interface Face {
+  el: HTMLElement; live: boolean; title: HTMLElement; span: HTMLElement; glow: HTMLElement; warm: HTMLElement;
+  disp: HTMLCanvasElement | null; ids: Record<string, HTMLElement>;
+  c: { show?: boolean; theme?: number; hover?: string | null; pressed?: string | null };
+}
+export function readFace(el: HTMLElement, live: boolean): Face {
+  const q = (s: string) => el.querySelector(`[data-el=${s}]`) as HTMLElement;
+  const ids: Record<string, HTMLElement> = {};
+  el.querySelectorAll<HTMLElement>('[data-id]').forEach(n => { ids[n.dataset.id!] = n; });
+  return { el, live, title: q('title'), span: q('span'), glow: q('glow'), warm: q('warm'), disp: el.querySelector('canvas'), ids, c: {} };
+}
+
+export interface RenderEls {
+  faces: Face[]; ctl: Face; tagBtn: HTMLButtonElement; rig: SVGSVGElement; ring: SVGCircleElement;
+  chip: HTMLElement; chipDot: HTMLElement; chipText: HTMLElement;
+}
+export interface Classes { sel: string; hov: string; act: string; drag: string }
+
+export function createRenderer(el: RenderEls, content: Content, m: Model, cls: Classes, uid: string) {
+  const { themes, copy } = content, N = themes.length;
+  const R = buildRig(el.rig, themes, uid);
+  const dc: { face?: number; dragging?: boolean; chip?: number; chipTheme?: number } = {};
+
+  function paintFace(L: Face, theme: number, show: boolean) {
+    const c = L.c, S = m.S;
+    if (c.show !== show) { c.show = show; L.el.style.display = show ? '' : 'none'; }
+    if (!show) return;
+    if (c.theme !== theme) {
+      c.theme = theme; const th = themes[theme];
+      L.el.dataset.pcTheme = th.id;
+      L.title.textContent = th.name; L.span.textContent = th.span; L.glow.textContent = th.glow; L.warm.textContent = th.warm;
+      if (L.disp) drawDisplay(L.disp, th);
+      for (let k = 0; k < N; k++) {
+        const sw = L.ids['sw' + k]; sw.classList.toggle(cls.sel, k === theme);
+        if (L.live) { sw.setAttribute('aria-checked', k === theme ? 'true' : 'false'); (sw as HTMLButtonElement).tabIndex = k === theme ? 0 : -1; }
+      }
+      if (L.live) el.tagBtn.setAttribute('aria-label', copy.tag(th.name, themes[(theme + 1) % N].name));
+    }
+    if (!L.live && (c.hover !== S.hover || c.pressed !== S.pressed)) {
+      if (c.hover && L.ids[c.hover]) L.ids[c.hover].classList.remove(cls.hov);
+      if (c.pressed && L.ids[c.pressed]) L.ids[c.pressed].classList.remove(cls.act);
+      c.hover = S.hover; c.pressed = S.pressed;
+      if (c.hover && L.ids[c.hover]) L.ids[c.hover].classList.add(cls.hov);
+      if (c.pressed && L.ids[c.pressed]) L.ids[c.pressed].classList.add(cls.act);
+    }
+  }
+
+  function draw() {
+    const S = m.S, G = m.geo, t = S.t, ps = m.pose(t);
+    /* theme faces: the base, then one clipped circle per flood still in flight */
+    paintFace(el.faces[0], S.base, true); el.faces[0].el.style.clipPath = '';
+    let ringOp = 0, ringR = 0, ringTheme = S.theme;
+    for (let i = 0; i < 3; i++) {
+      const f = S.floods[i], L = el.faces[i + 1];
+      if (!f) { paintFace(L, 0, false); continue; }
+      const p = clamp((t - f.t0) / m.FLOOD, 0, 1), r = G.rmax * (.04 + .96 * (1 - Math.pow(1 - p, 2.6)));
+      paintFace(L, f.theme, true);
+      L.el.style.clipPath = `circle(${r.toFixed(1)}px at ${G.ax}px ${G.ay.toFixed(1)}px)`;
+      ringOp = .6 * (1 - p); ringR = r; ringTheme = f.theme;
+    }
+    el.ring.setAttribute('cx', String(G.ax)); el.ring.setAttribute('cy', String(G.ay)); el.ring.setAttribute('r', Math.max(0, ringR - 1).toFixed(1));
+    el.ring.setAttribute('stroke', themes[ringTheme].ac); el.ring.setAttribute('stroke-opacity', ringOp.toFixed(3));
+    paintFace(el.ctl, S.theme, true);
+
+    /* the handle; a small detent when the pull passes the threshold */
+    let det = 0;
+    if (S.drag) { const q = clamp((t - S.armedT) / .1, 0, 1); det = 5 * (S.armed ? outCubic(q) : 1 - outCubic(q)); if (!S.armed && S.armedT < S.drag.t0) det = 0; }
+    const len = ps.len + det, px = G.ax + len * Math.sin(ps.th), py = G.ay + len * Math.cos(ps.th), deg = -ps.rot * 180 / Math.PI;
+    R.tag.setAttribute('transform', `translate(${px.toFixed(2)} ${py.toFixed(2)}) rotate(${deg.toFixed(3)})`);
+    const fp = clamp((t - S.flip.t0) / m.FLIP, 0, 1), face = fp >= .5 ? S.flip.to : S.flip.from, sx = Math.max(.05, Math.abs(Math.cos(Math.PI * smooth(fp))));
+    R.flip.setAttribute('transform', `scale(${sx.toFixed(4)} 1)`);
+    if (dc.face !== face) { dc.face = face; R.skins.forEach((g, i) => { g.style.display = i === face ? '' : 'none'; }); }
+    R.sheen.setAttribute('gradientTransform', `translate(${clamp(-9 + ps.rot * 90 + (fp < 1 ? (fp - .5) * 70 : 0), -34, 34).toFixed(1)} 0)`);
+    el.tagBtn.style.transform = `translate(${px.toFixed(2)}px,${py.toFixed(2)}px) rotate(${deg.toFixed(3)}deg) translate(-32px,-2px)`;
+    if (dc.dragging !== !!S.drag) { dc.dragging = !!S.drag; el.tagBtn.classList.toggle(cls.drag, dc.dragging); }
+
+    /* the cord bows against the swing and thins under tension */
+    const bow = S.drag ? 0 : clamp(-ps.thv * 15, -30, 30), mx = (G.ax + px) / 2 + Math.cos(ps.th) * bow, my = (G.ay + py) / 2 - Math.sin(ps.th) * bow;
+    const ex = px + 5 * Math.sin(ps.rot), ey = py + 5 * Math.cos(ps.rot);
+    R.cord.setAttribute('d', `M${G.ax} ${(G.ay - 30).toFixed(1)}L${G.ax} ${G.ay.toFixed(1)}Q${mx.toFixed(2)} ${my.toFixed(2)} ${ex.toFixed(2)} ${ey.toFixed(2)}`);
+    R.cord.setAttribute('stroke-width', (2.4 - .8 * clamp(ps.s / PULL.max, 0, 1)).toFixed(2));
+    R.cord.setAttribute('stroke', css(m.cordAt(t)));
+
+    /* "Release for …" while the pull is past the threshold */
+    const co = S.armed ? clamp((t - S.armedT) / .12, 0, 1) : 1 - clamp((t - S.armedT) / .14, 0, 1);
+    if (co <= 0) { if (dc.chip !== 0) { dc.chip = 0; el.chip.style.opacity = '0'; } }
+    else {
+      dc.chip = 1; const ct = themes[S.chipTheme];
+      if (dc.chipTheme !== S.chipTheme) { dc.chipTheme = S.chipTheme; el.chipText.textContent = copy.release + ct.name; el.chip.style.background = ct.ac; el.chip.style.color = '#fff'; el.chipDot.style.background = '#fff'; }
+      const cx = px + TAG_CY * Math.sin(ps.rot) + 38, cy = py + TAG_CY * Math.cos(ps.rot) - 15;
+      el.chip.style.opacity = co.toFixed(3);
+      el.chip.style.transform = `translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px) scale(${(.9 + .1 * outCubic(co)).toFixed(3)})`;
+    }
+  }
+
+  return { draw };
+}
+````
+
+### `src/lib/input.ts`
+
+````ts
+/* Mouse, touch and keyboard → the same model events the demo cursor sends. */
+import type { Model } from './state';
+
+export type WakeKind = 'move' | 'down' | 'key' | 'wheel';
+export interface InputHooks {
+  /* called before every human event; returns false when the event must be ignored
+     (recording, or a mouse moving outside the component while the demo plays) */
+  wake(kind: WakeKind, x?: number, y?: number, pointerType?: string): boolean;
+  demoOn(): boolean;
+  onArmBuzz?: () => void;
+}
+export interface InputEls { root: HTMLElement; inner: HTMLElement; tagBtn: HTMLButtonElement; buttons: Record<string, HTMLElement>; hotkeys: boolean }
+
+export function bindInput(el: InputEls, m: Model, h: InputHooks) {
+  const off: (() => void)[] = [];
+  const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K | string, fn: (e: never) => void, o?: AddEventListenerOptions | boolean) => {
+    t.addEventListener(type, fn as EventListener, o); off.push(() => t.removeEventListener(type, fn as EventListener, o));
+  };
+  const toLocal = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = el.inner.getBoundingClientRect(), sc = r.width / m.geo.w || 1;
+    return [(e.clientX - r.left) / sc, (e.clientY - r.top) / sc];
+  };
+
+  on(el.root, 'pointermove', (e: PointerEvent) => {
+    const [x, y] = toLocal(e), S = m.S;
+    if (!h.wake('move', x, y, e.pointerType)) return;
+    if (S.drag && S.drag.pid !== e.pointerId) return;
+    if (e.pointerType !== 'mouse' && !S.drag) { S.ptr = null; return; }
+    m.ptrMove(x, y);
+  });
+  const up = (e: PointerEvent) => {
+    const S = m.S;
+    if (S.drag && S.drag.src === 'human' && S.drag.pid === e.pointerId) { h.wake('down'); m.tagUp('human', e.type === 'pointercancel'); }
+    if (S.pressed && S.pressed !== 'tag') S.pressed = null;
+  };
+  on(window, 'pointerup', up); on(window, 'pointercancel', up);
+  on(el.root, 'pointerdown', () => { h.wake('down'); }, true);
+  on(el.root, 'wheel', () => { h.wake('wheel'); }, { passive: true });
+  on(window, 'blur', () => { if (m.S.drag && m.S.drag.src === 'human') m.tagUp('human', true); });
+
+  on(el.tagBtn, 'pointerdown', (e: PointerEvent) => {
+    if (e.button) return;
+    if (!h.wake('down')) return;
+    const [x, y] = toLocal(e); m.tagDown(x, y, 'human', e.pointerId);
+    try { el.tagBtn.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
+  });
+  on(el.tagBtn, 'click', (e: MouseEvent) => { if (e.detail === 0 && h.wake('key')) m.step(1, 'human', 'click'); });
+  on(el.tagBtn, 'dragstart', (e: Event) => e.preventDefault());
+
+  for (const id of Object.keys(el.buttons)) {
+    const b = el.buttons[id];
+    on(b, 'pointerenter', (e: PointerEvent) => { if (e.pointerType === 'mouse' && !h.demoOn()) m.S.hover = id; });
+    on(b, 'pointerleave', () => { const S = m.S; if (S.hover === id) S.hover = null; if (S.pressed === id) S.pressed = null; });
+    on(b, 'pointerdown', () => { m.S.pressed = id; });
+    on(b, 'click', () => { if (h.wake('key')) m.action(id, 'human'); });
+  }
+
+  on(el.hotkeys ? document : el.root, 'keydown', (e: KeyboardEvent) => {
+    const k = e.key, onBtn = e.target instanceof Element ? e.target.closest('button') : null;
+    if (e.metaKey || e.ctrlKey || e.altKey || k === 'Shift') return;
+    if (!h.wake('key')) return;
+    const onSw = !!onBtn && onBtn.dataset.id?.slice(0, 2) === 'sw';
+    let did = true;
+    if (k.length === 1 && k >= '1' && k <= String(m.N)) m.select(+k - 1, 'human', 'key');
+    else if (k === 'ArrowRight' || k === 'ArrowDown') m.step(1, 'human', 'key');
+    else if (k === 'ArrowLeft' || k === 'ArrowUp') m.step(-1, 'human', 'key');
+    else did = false;
+    if (did) { e.preventDefault(); if (onSw) el.buttons['sw' + m.S.theme].focus(); }
+  });
+
+  return () => off.forEach(f => f());
+}
+````
+
+### `src/lib/demo.ts`
+
+````ts
+/* The 14 s demo: a virtual cursor path and the presses it makes.
+   Points are offsets from anchors the component reports, so the script fits any container:
+   'tag'  — top of the pull handle at rest,  'card' — centre of the card,  'sw0' — the first mode button. */
+export const T = 14;
+export const STEP = 1 / 120;
+
+export type Anchor = 'tag' | 'card' | 'sw0';
+export const PATH: [number, Anchor, number, number][] = [
+  [0, 'card', 290, 84], [.35, 'card', 290, 84],
+  [1.25, 'tag', -80, 85], [1.5, 'tag', -80, 85],
+  [2.05, 'tag', 2, 52], [2.25, 'tag', 2, 52], [2.95, 'tag', 10, 144], [3.35, 'tag', 10, 144],      // pull → Dawn
+  [4.3, 'tag', 160, 130], [5, 'tag', 160, 130],
+  [5.5, 'tag', 2, 52], [6, 'tag', 2, 52],                                                        // tap → Day
+  [6.9, 'tag', -160, 170], [8, 'tag', -160, 170],
+  [8.45, 'tag', -2, 52], [8.6, 'tag', -2, 52], [9.15, 'tag', -44, 140], [9.5, 'tag', -44, 140],    // pull at an angle → Dusk
+  [10.3, 'card', -250, 144], [10.5, 'card', -250, 144],
+  [11.3, 'sw0', 2, 3], [12.2, 'sw0', 2, 3],                                                      // mode button → Night
+  [12.9, 'card', 10, 289], [13.7, 'card', 290, 84], [14, 'card', 290, 84],
+];
+export const EVENTS: [number, 'down' | 'up'][] = [[2.25, 'down'], [3.2, 'up'], [5.6, 'down'], [5.72, 'up'], [8.6, 'down'], [9.3, 'up'], [11.6, 'down'], [11.72, 'up']];
+
+const smooth = (p: number) => { p = Math.min(1, Math.max(0, p)); return p * p * (3 - 2 * p); };
+export function cursorAt(t: number, anchor: (a: Anchor) => [number, number]): [number, number] {
+  const wp = (p: (typeof PATH)[number]): [number, number] => { const a = anchor(p[1]); return [a[0] + p[2], a[1] + p[3]]; };
+  for (let i = 1; i < PATH.length; i++) if (t <= PATH[i][0]) {
+    const a = PATH[i - 1], b = PATH[i], p = smooth((t - a[0]) / (b[0] - a[0])), A = wp(a), B = wp(b);
+    return [A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p];
+  }
+  return wp(PATH[PATH.length - 1]);
+}
+````
+
+### `src/lib/engine.ts`
+
+````ts
+/* Demo stage runtime: clocks, modes (?rec, ?t=, ?demo=0), window.__render, reduced motion, the virtual cursor.
+   The demo only moves a cursor and presses it; every change goes through the component's own model events. */
+import type { Controller } from '../components/PullCord';
+import { clamp, outCubic } from './math';
+import { cursorAt, EVENTS, STEP, T } from './demo';
+
+export const STAGE_W = 1440, STAGE_H = 900;
+
+declare global {
+  interface Window { __render?: (t: number) => void; __T?: number }
+}
+
+export const query = new URLSearchParams(location.search);
+export const REC = query.has('rec');
+
+interface StageEls { stage: HTMLElement; cursor: SVGSVGElement; cursorRing: SVGCircleElement }
+
+export function startStage(el: StageEls, ctrl: Controller) {
+  const { m, content } = ctrl, themes = content.themes;
+  const T_PARAM = query.has('t') ? parseFloat(query.get('t') ?? '') || 0 : null;
+  const NO_DEMO = query.get('demo') === '0';
+  const RM = !REC && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* the scene is 1440 × 900 and scales to the window; on a narrow screen it zooms to the component */
+  const fit = () => {
+    const vw = innerWidth, vh = innerHeight, f = Math.min(vw / STAGE_W, vh / STAGE_H);
+    const k = REC ? f : Math.max(f, Math.min(vw / 470, vh / 750, .85));
+    const w = REC ? STAGE_W : vw / k, h = REC ? STAGE_H : vh / k;
+    Object.assign(el.stage.style, { width: w + 'px', height: h + 'px', transform: `translate(${((vw - w * k) / 2).toFixed(2)}px,${((vh - h * k) / 2).toFixed(2)}px) scale(${k})` });
+  };
+  addEventListener('resize', fit); fit();
+
+  let mode: 'live' | 'demo' = 'live', demoT = 0, demoN = 0, evK = 0, paused = false, takeWall = 0, lastInput = 0, lastWall = 0;
+  let vc: { x: number; y: number; down: boolean; downT: number } | null = null;
+
+  const anchor = ctrl.anchor;
+  function demoStep(n: number) {
+    const t = n * STEP; m.advance(t);
+    const [x, y] = cursorAt(t, anchor), S = m.S;
+    if (!vc) vc = { x, y, down: false, downT: -9 };
+    m.ptrMove(x, y);
+    while (evK < EVENTS.length && EVENTS[evK][0] <= t + 1e-9) {
+      const ev = EVENTS[evK++][1], ps = m.pose(t);
+      if (ev === 'down') { vc.down = true; vc.downT = t; if (m.inTag(ps, x, y)) m.tagDown(x, y, 'demo'); else S.pressed = ctrl.idAt(x, y); }
+      else { vc.down = false; if (S.drag) m.tagUp('demo'); else if (S.pressed) { const id = S.pressed; S.pressed = null; if (ctrl.idAt(x, y) === id) m.action(id, 'demo'); } }
+    }
+    vc.x = x; vc.y = y;
+    S.hover = S.drag ? 'tag' : ctrl.idAt(x, y);
+  }
+  const restart = () => { m.reset(0); demoN = 0; evK = 0; vc = null; };
+  function seekDemo(td: number) {
+    if (td < (demoN - 1) * STEP - 1e-9) restart();
+    while (demoN * STEP <= td + 1e-9) { demoStep(demoN); demoN++; }
+  }
+  function startDemo() {
+    const prev = m.S.theme; m.reset(prev);
+    if (prev !== 0) m.select(0, 'demo', 'swatch');
+    mode = 'demo'; demoT = 0; demoN = 0; evK = 0; paused = false; takeWall = 0; vc = null;
+  }
+  function takeover() {
+    if (REC) return false;
+    lastInput = performance.now();
+    if (mode === 'demo') {
+      mode = 'live'; takeWall = lastInput; lastWall = lastInput;
+      const S = m.S;
+      if (S.drag) m.tagUp('demo', true);
+      S.hover = null; S.pressed = null; S.ptr = null;
+    }
+    return true;
+  }
+  function tick(now: number) {
+    const dt = clamp((now - lastWall) / 1000, 0, .1); lastWall = now;
+    if (mode === 'live') m.advance(m.S.t + dt);
+    else if (!paused) {
+      demoT += dt;
+      if (demoT >= T) { demoT -= T; restart(); }
+      seekDemo(demoT);
+    }
+  }
+
+  ctrl.setHooks({
+    wake(kind, x, y, pointerType) {
+      if (REC) return false;
+      if (mode === 'demo' && kind === 'move' && pointerType === 'mouse' && !ctrl.inRegion(x ?? 0, y ?? 0)) return false;
+      if (!takeover()) return false;
+      tick(performance.now());
+      return true;
+    },
+    demoOn: () => mode === 'demo',
+  });
+
+  /* drawing: the component, the page colour, the virtual cursor */
+  let baseShown = -1, themeShown = -1;
+  const meta = document.querySelector('meta[name=theme-color]');
+  function draw() {
+    ctrl.draw();
+    const S = m.S;
+    if (baseShown !== S.base) { baseShown = S.base; document.body.style.background = themes[S.base].bg; }
+    if (themeShown !== S.theme) { themeShown = S.theme; meta?.setAttribute('content', themes[S.theme].bg); }
+    let vo = 0;
+    if (mode === 'demo' && vc) vo = 1; else if (vc && takeWall) vo = 1 - clamp((performance.now() - takeWall) / 180, 0, 1);
+    if (vo <= 0 || !vc) { el.cursor.style.opacity = '0'; return; }
+    const k = m.geo.k;
+    el.cursor.style.opacity = vo.toFixed(3);
+    el.cursor.style.transform = `translate(${(vc.x * k - 3).toFixed(1)}px,${(vc.y * k - 2.5).toFixed(1)}px) scale(${vc.down ? .88 : 1})`;
+    const rp = clamp((S.t - vc.downT) / .4, 0, 1);
+    el.cursorRing.setAttribute('r', (4 + 18 * outCubic(rp)).toFixed(1));
+    el.cursorRing.setAttribute('stroke-opacity', (vc.downT < 0 ? 0 : .9 * (1 - rp)).toFixed(3));
+    el.cursorRing.setAttribute('stroke', themes[S.theme].fg);
+  }
+
+  window.__T = T;
+  window.__render = t => {        // any demo frame on a virtual clock: same t → same frame
+    t = ((t % T) + T) % T;
+    if (mode !== 'demo') { restart(); mode = 'demo'; }
+    paused = true; demoT = t; seekDemo(t); draw();
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (REC) { e.stopPropagation(); return; }
+    const onBtn = e.target instanceof Element && e.target.closest('button');
+    if (e.key === ' ' && !onBtn) { e.preventDefault(); e.stopPropagation(); if (mode === 'demo') paused = !paused; return; }
+    if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey) { e.stopPropagation(); startDemo(); lastWall = performance.now(); }
+  };
+  addEventListener('keydown', onKey, true);
+
+  let raf = 0, stopped = false;
+  function frame(now: number) {
+    tick(now);
+    if (mode === 'live' && !RM && !NO_DEMO && T_PARAM === null && !m.S.drag && !document.hidden && now - lastInput > 10000) startDemo();
+    draw();
+    raf = requestAnimationFrame(frame);
+  }
+
+  const stored = ctrl.stored();
+  if (REC) { mode = 'demo'; paused = true; }
+  else if (T_PARAM !== null) { startDemo(); demoT = clamp(T_PARAM, 0, T - STEP); paused = true; }
+  else if (RM || NO_DEMO || stored >= 0) { m.reset(stored >= 0 ? stored : 0); mode = 'live'; }
+  else startDemo();
+  lastWall = lastInput = performance.now();
+  draw();
+
+  (document.fonts?.ready ?? Promise.resolve()).then(() => {
+    if (stopped) return;
+    ctrl.layout();
+    if (mode === 'demo') { const td = demoT; restart(); seekDemo(td); }
+    draw();
+    document.documentElement.dataset.ready = '1';
+    if (!REC) raf = requestAnimationFrame(n => { lastWall = n; lastInput = n; raf = requestAnimationFrame(frame); });
+  });
+
+  return { stop() { stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', fit); removeEventListener('keydown', onKey, true); delete window.__render; } };
+}
+````
+
+### `src/components/PullCord.tsx`
+
+````tsx
+/* <PullCord /> — a light switch on a string. Pull the cord (or tap it, or pick a mode) and the next
+   state of light floods out in a circle from where the cord hangs. The component fills its container:
+   the cord hangs from the top edge, the card sits in the middle, the flood covers the whole box. */
+import { useId, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
+import { CONTENT, STORE_KEY, type Content } from '../content';
+import { rgb } from '../lib/math';
+import { createModel, layoutGeo, type Model } from '../lib/state';
+import { createRenderer, glyphDots, readFace } from '../lib/render';
+import { bindInput, type InputHooks } from '../lib/input';
+import type { Anchor } from '../lib/demo';
+import s from './PullCord.module.css';
+
+export interface Controller {
+  m: Model;
+  content: Content;
+  draw(): void;
+  layout(): void;
+  tick(now: number): void;
+  idAt(x: number, y: number): string | null;
+  anchor(a: Anchor): [number, number];
+  inRegion(x: number, y: number): boolean;
+  stored(): number;
+  setHooks(h: Partial<InputHooks>): void;
+}
+export interface PullCordHandle { readonly ctrl: Controller | null }
+
+export interface PullCordProps {
+  content?: Content;
+  defaultTheme?: string;
+  /** remember the chosen mode for the browser session */
+  remember?: boolean;
+  /** listen to 1–4 and the arrow keys on the whole page, not only when focus is inside */
+  hotkeys?: boolean;
+  onChange?: (id: string) => void;
+  /** a parent drives the clock and calls draw() (DemoStage does) */
+  external?: boolean;
+  ref?: Ref<PullCordHandle>;
+}
+
+const IDS_OF = (n: number) => [...Array.from({ length: n }, (_, i) => 'sw' + i), 'next'];
+
+function Glyph({ g }: { g: string[] }) {
+  const { dots, size } = glyphDots(g, 4, 1.5);
+  return <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">{dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={1.5} />)}</svg>;
+}
+function Ctl({ live, id, cls, label, role, children }: { live: boolean; id: string; cls: string; label?: string; role?: string; children: ReactNode }) {
+  return live
+    ? <button type="button" data-id={id} className={cls} aria-label={label} role={role}>{children}</button>
+    : <span data-id={id} className={cls}>{children}</span>;
+}
+function Face({ live, content }: { live: boolean; content: Content }) {
+  const { themes, copy } = content;
+  return (
+    <div className={live ? `${s.layer} ${s.ctl}` : s.layer} data-face={live ? 'ctl' : 'paint'} aria-hidden={live ? undefined : true} inert={live ? undefined : true}>
+      {live && <button type="button" className={s.tag} data-el="tagBtn" />}
+      <div className={s.bg} />
+      <div className={s.card} role={live ? 'group' : undefined} aria-label={live ? copy.group : undefined}>
+        <div className={s.hd}><span>{copy.label}</span><span data-el="span" /></div>
+        <h2 className={s.title} data-el="title" aria-live={live ? 'polite' : undefined} />
+        {!live && <canvas className={s.disp} width={712} height={360} />}
+        <div className={s.panel}>
+          <div className={`${s.stat} ${s.l}`}><span data-el="glow" /><small>{copy.glow}</small></div>
+          <div className={s.cap}>{copy.cap}</div>
+          <div className={`${s.stat} ${s.r}`}><span data-el="warm" /><small>{copy.warm}</small></div>
+          <div className={s.row}>
+            <div className={s.pill} role={live ? 'radiogroup' : undefined} aria-label={live ? copy.modes : undefined}>
+              {themes.map((t, i) => <Ctl key={t.id} live={live} id={'sw' + i} cls={`${s.b} ${s.sw}`} role="radio" label={copy.mode(t.name, i + 1)}><Glyph g={t.glyph} /></Ctl>)}
+            </div>
+            <Ctl live={live} id="next" cls={`${s.b} ${s.next}`} label={copy.next}><Glyph g={content.nextGlyph} /></Ctl>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PullCord({ content = CONTENT, defaultTheme, remember = true, hotkeys = true, onChange, external = false, ref }: PullCordProps) {
+  const rootRef = useRef<HTMLDivElement>(null), innerRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<SVGSVGElement>(null), ringRef = useRef<SVGCircleElement>(null), chipRef = useRef<HTMLDivElement>(null);
+  const ctrlRef = useRef<Controller | null>(null);
+  const onChangeRef = useRef(onChange); onChangeRef.current = onChange;
+  const uid = 'pc' + useId().replace(/[^a-zA-Z0-9]/g, '');
+
+  useImperativeHandle(ref, () => ({ get ctrl() { return ctrlRef.current; } }), []);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current!, inner = innerRef.current!, themes = content.themes;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const load = () => { try { const v = sessionStorage.getItem(STORE_KEY); return themes.findIndex(t => t.id === v); } catch { return -1; } };
+    const m = createModel(themes.map(t => rgb(t.cord)), {
+      reduced,
+      onSelect(i, src) {
+        if (src !== 'human') return;
+        if (remember) try { sessionStorage.setItem(STORE_KEY, themes[i].id); } catch { /* storage may be blocked */ }
+        onChangeRef.current?.(themes[i].id);
+      },
+      onArm(src) { if (src === 'human') try { navigator.vibrate?.(8); } catch { /* optional */ } },
+    });
+    const stored = remember ? load() : -1, def = themes.findIndex(t => t.id === defaultTheme);
+    m.reset(stored >= 0 ? stored : Math.max(0, def));
+
+    const faces = [...inner.querySelectorAll<HTMLElement>('[data-face=paint]')].map(e => readFace(e, false));
+    const ctl = readFace(inner.querySelector<HTMLElement>('[data-face=ctl]')!, true);
+    const tagBtn = inner.querySelector<HTMLButtonElement>('[data-el=tagBtn]')!;
+    const chip = chipRef.current!;
+    const r = createRenderer({ faces, ctl, tagBtn, rig: rigRef.current!, ring: ringRef.current!, chip, chipDot: chip.firstElementChild as HTMLElement, chipText: chip.lastElementChild as HTMLElement },
+      content, m, { sel: s.sel, hov: s.hov, act: s.act, drag: s.drag }, uid);
+
+    const ids = IDS_OF(themes.length), REG: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    const measure = () => {
+      const ir = inner.getBoundingClientRect(), sc = ir.width / m.geo.w || 1;
+      for (const id of ids) { const b = ctl.ids[id].getBoundingClientRect(); REG[id] = { x: (b.left - ir.left) / sc, y: (b.top - ir.top) / sc, w: b.width / sc, h: b.height / sc }; }
+    };
+    const layout = () => {
+      const w = root.clientWidth, h = root.clientHeight; if (!w || !h) return;
+      layoutGeo(m.geo, w, h);
+      const G = m.geo;
+      inner.style.width = G.w + 'px'; inner.style.height = G.h + 'px'; inner.style.transform = `scale(${G.k})`;
+      inner.style.setProperty('--pc-card-x', G.cardX + 'px'); inner.style.setProperty('--pc-card-y', G.cardY + 'px');
+      measure(); r.draw();
+    };
+
+    let last = performance.now();
+    const tick = (now: number) => { const dt = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now; m.advance(m.S.t + dt); };
+    let hooks: InputHooks = { wake: () => { tick(performance.now()); return true; }, demoOn: () => false };
+    const unbind = bindInput({ root, inner, tagBtn, buttons: ctl.ids, hotkeys }, m, {
+      wake: (...a) => hooks.wake(...a), demoOn: () => hooks.demoOn(),
+    });
+
+    const ctrl: Controller = {
+      m, content, draw: r.draw, layout, tick,
+      idAt(x, y) { for (const id in REG) { const b = REG[id]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return id; } return null; },
+      anchor(a) {
+        const G = m.geo;
+        if (a === 'tag') return [G.ax, G.ay + G.L];
+        if (a === 'card') return [G.ax, G.cardY + 220];
+        const b = REG.sw0 ?? { x: G.cardX + 20, y: G.cardY + 380, w: 54, h: 40 };
+        return [b.x + b.w / 2, b.y + b.h / 2];
+      },
+      inRegion(x, y) { const G = m.geo; return x > G.cardX - 30 && x < G.cardX + 430 && y < G.cardY + 484; },
+      stored: () => stored,
+      setHooks(h) { hooks = { ...hooks, ...h }; },
+    };
+    ctrlRef.current = ctrl;
+
+    const ro = new ResizeObserver(layout); ro.observe(root); layout();
+    let raf = 0;
+    if (!external) {
+      const frame = (now: number) => { tick(now); r.draw(); raf = requestAnimationFrame(frame); };
+      raf = requestAnimationFrame(frame);
+    }
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); unbind(); ctrlRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className={s.root} ref={rootRef}>
+      <div className={s.inner} ref={innerRef}>
+        <div>{[0, 1, 2, 3].map(i => <Face key={i} live={false} content={content} />)}</div>
+        <svg className={s.ring} width="100%" height="100%" aria-hidden="true"><circle ref={ringRef} fill="none" strokeWidth={1.5} /></svg>
+        <svg className={s.rig} width="100%" height="100%" aria-hidden="true" ref={rigRef} />
+        <div className={s.chip} ref={chipRef} aria-hidden="true"><i /><span /></div>
+        <Face live content={content} />
+      </div>
+    </div>
+  );
+}
+````
+
+### `src/components/PullCord.module.css`
+
+````css
+.root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--pc-font); -webkit-user-select: none; user-select: none; }
+.inner { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+.layer { position: absolute; inset: 0; color: var(--pc-fg); }
+.bg { position: absolute; inset: -2px; background: var(--pc-bg); }
+.layer button { font: inherit; color: inherit; padding: 0; margin: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+
+/* ---------- card: the light display ---------- */
+.card {
+  position: absolute; left: var(--pc-card-x, 520px); top: var(--pc-card-y, 236px); width: 400px; height: 440px; box-sizing: border-box;
+  background: var(--pc-card); border: 1px solid var(--pc-line); border-radius: var(--pc-card-radius); box-shadow: var(--pc-sh);
+}
+.hd { position: absolute; left: 26px; right: 26px; top: 24px; display: flex; justify-content: space-between; align-items: center; height: 16px; font-size: 14px; font-weight: 400; letter-spacing: -.1px; color: var(--pc-mut); }
+.hd span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.hd span:first-child::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pc-accent); }
+.hd span:last-child { font-family: var(--pc-mono); font-size: 11px; letter-spacing: 0; }
+.title { position: absolute; left: 0; right: 0; top: 54px; margin: 0; height: 44px; text-align: center; font-weight: 300; font-size: 40px; line-height: 44px; letter-spacing: -.04em; }
+.disp { position: absolute; left: 22px; top: 104px; width: 356px; height: 180px; }
+.panel { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 138px; border-radius: var(--pc-panel-radius); background: var(--pc-panel); color: var(--pc-pfg); box-shadow: inset 0 0 0 1px var(--pc-line); }
+.stat { position: absolute; top: 16px; font-size: 18px; line-height: 20px; font-weight: 300; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.stat small { display: block; margin-top: 1px; font-family: var(--pc-mono); font-size: 10.5px; line-height: 14px; font-weight: 400; color: var(--pc-pmut); letter-spacing: 0; }
+.l { left: 22px; }
+.r { right: 22px; text-align: right; }
+.cap { position: absolute; left: 0; right: 0; top: 25px; text-align: center; font-size: 13px; line-height: 16px; letter-spacing: -.1px; color: var(--pc-pmut); }
+.row { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 52px; display: flex; justify-content: space-between; align-items: center; }
+.pill { display: flex; align-items: center; gap: 2px; height: 52px; padding: 0 6px; border-radius: var(--pc-pill-radius); background: var(--pc-pill); }
+.b { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; flex: none; }
+.b svg { display: block; fill: currentColor; }
+.sw { width: 54px; height: 40px; border-radius: 20px; color: var(--pc-pmut); }
+.next { width: 52px; height: 52px; background: var(--pc-pill); color: var(--pc-pfg); }
+.sel { background: var(--pc-knob); color: var(--pc-kfg); }
+.sw.hov { color: var(--pc-pfg); }
+.sel.hov { color: var(--pc-kfg); }
+.next.hov { box-shadow: inset 0 0 0 1px var(--pc-pmut); }
+.act { transform: scale(.92); }
+
+/* ---------- control face: real buttons on top, painted invisible ---------- */
+.ctl { pointer-events: none; }
+.ctl .bg { display: none; }
+.ctl * { color: transparent !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; fill: transparent !important; }
+.ctl button { pointer-events: auto; outline: none; }
+.ctl button:focus-visible { outline: 2px solid var(--pc-fg); outline-offset: 3px; }
+.ctl .panel button:focus-visible { outline-color: var(--pc-pfg); }
+.tag { position: absolute; z-index: 2; left: 0; top: 0; width: 64px; height: 96px; border-radius: 32px; transform-origin: 0 0; cursor: grab; touch-action: none; }
+.drag { cursor: grabbing; }
+
+/* ---------- rig, flood ring, chip ---------- */
+.rig, .ring { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.chip {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 7px 13px 7px 10px; border-radius: 99px;
+  font-family: var(--pc-mono); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; pointer-events: none; transform-origin: 0 50%; opacity: 0;
+  box-shadow: 0 8px 18px -10px rgba(20,20,40,.45);
+}
+.chip i { width: 8px; height: 8px; border-radius: 50%; }
+````
+
+### `src/components/DemoStage.tsx`
+
+````tsx
+/* The 1440 × 900 showcase scene: the component, the virtual cursor and the recording hooks.
+   Nothing here is needed to use <PullCord /> in a product. */
+import { useEffect, useRef } from 'react';
+import { PullCord, type PullCordHandle } from './PullCord';
+import { startStage } from '../lib/engine';
+import s from './DemoStage.module.css';
+
+export function DemoStage() {
+  const stageRef = useRef<HTMLDivElement>(null), pcRef = useRef<PullCordHandle>(null);
+  const curRef = useRef<SVGSVGElement>(null), ringRef = useRef<SVGCircleElement>(null);
+
+  useEffect(() => {
+    const ctrl = pcRef.current?.ctrl;
+    if (!ctrl) return;
+    const st = startStage({ stage: stageRef.current!, cursor: curRef.current!, cursorRing: ringRef.current! }, ctrl);
+    return () => st.stop();
+  }, []);
+
+  return (
+    <div className={s.stage} ref={stageRef}>
+      <PullCord ref={pcRef} external />
+      <svg className={s.cursor} ref={curRef} width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <circle ref={ringRef} cx="3" cy="3" r="0" fill="none" stroke="#fff" strokeWidth="1.5" />
+        <path d="M3 2.5v19l5.2-4.6 3.3 7.4 3.2-1.4-3.3-7.3 6.9-.5z" fill="#111" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+````
+
+### `src/components/DemoStage.module.css`
+
+````css
+.stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden; }
+.cursor { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; transform-origin: 0 0; opacity: 0; }
+````
+
+## 8. Check
+
+- [ ] `npm run build` and `npm run lint` pass; the production build logs no console messages and requests nothing
+      outside its origin (the font is local).
+- [ ] 1440 × 900 with `?rec`: `window.__render(0)` Night (moon, 23:40, the blue panel, the dark handle);
+      `__render(4)` Dawn (06:10, pink); `__render(8)` Day (12:30, lime); `__render(11.65)` Dusk (19:45, magenta);
+      `__render(13)` Night again. The same `t` gives the same frame in any order; the frame at 14 equals the frame at 0.
+- [ ] Open `/?rec`, call `window.__render(9.45)`: a dark Dusk circle is spreading from the top over a light Day card, the lime handle hangs at an angle. 
+- [ ] `/?demo=0`: pull the handle down 100 px and let go — the mode switches to Dawn.
